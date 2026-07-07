@@ -1,2 +1,294 @@
-<app-nx-welcome></app-nx-welcome>
-<router-outlet></router-outlet>
+<main class="planner-shell">
+  <section class="planner-header">
+    <div>
+      <p>Carteira B3</p>
+      <h1>Planejador de aporte</h1>
+    </div>
+
+    <label class="contribution-field">
+      <span>Aporte</span>
+      <input
+        type="number"
+        min="0"
+        step="0.01"
+        [ngModel]="contributionAmount()"
+        (ngModelChange)="contributionAmount.set($event); result.set(null)"
+      />
+    </label>
+  </section>
+
+  <section class="workspace-grid">
+    <div class="panel">
+      <div class="panel-heading">
+        <h2>Alocacao</h2>
+        <div class="allocation-status">
+          <strong [class.warning]="totalPercent() !== 100">
+            {{ totalPercent() | number: '1.0-2' }}%
+          </strong>
+          @if (saveStatus()) {
+            <span>{{ saveStatus() }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="add-row">
+        <label>
+          <span>Ticker</span>
+          <input
+            placeholder="ITUB4"
+            [ngModel]="newSymbol()"
+            (ngModelChange)="updateNewSymbol($event)"
+          />
+        </label>
+
+        <label>
+          <span>%</span>
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            [ngModel]="newTargetPercent()"
+            (ngModelChange)="updateNewTargetPercent($event)"
+          />
+        </label>
+
+        <button type="button" class="secondary-button" (click)="addItem()">
+          Adicionar
+        </button>
+      </div>
+
+      <div class="allocation-table">
+        <div class="table-row table-head">
+          <span>Ticker</span>
+          <span>Alvo</span>
+          <span></span>
+        </div>
+
+        @for (item of items(); track item.id) {
+          <div class="table-row">
+            <input
+              [ngModel]="item.symbol"
+              (ngModelChange)="updateSymbol(item.id, $event)"
+            />
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              [ngModel]="item.targetPercent"
+              (ngModelChange)="updateTargetPercent(item.id, $event)"
+            />
+            <button
+              type="button"
+              class="icon-button"
+              title="Remover ativo"
+              (click)="removeItem(item.id)"
+            >
+              x
+            </button>
+          </div>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="primary-button"
+        [disabled]="!canCalculate()"
+        (click)="calculate()"
+      >
+        {{ loading() ? 'Calculando...' : 'Calcular compras' }}
+      </button>
+
+      @if (positions().length > 0) {
+        <button
+          type="button"
+          class="secondary-action"
+          [disabled]="loading()"
+          (click)="rebalanceContribution()"
+        >
+          Rebalancear aporte
+        </button>
+      }
+
+      @if (error()) {
+        <p class="error-message">{{ error() }}</p>
+      }
+    </div>
+
+    <div class="panel result-panel">
+      <div class="panel-heading">
+        <h2>Compras sugeridas</h2>
+        @if (result()) {
+          <strong>
+            {{ result()?.totalEstimatedSpent | currency: 'BRL' : 'symbol' : '1.2-2' }}
+          </strong>
+        }
+      </div>
+
+      @if (rebalanceResult(); as rebalance) {
+        <div class="result-summary">
+          <div>
+            <span>Carteira atual</span>
+            <strong>{{ rebalance.currentPortfolioValue | currency: 'BRL' }}</strong>
+          </div>
+          <div>
+            <span>Sobra</span>
+            <strong>{{ rebalance.totalUnallocatedCash | currency: 'BRL' }}</strong>
+          </div>
+        </div>
+
+        <div class="rebalance-table">
+          <div class="rebalance-row rebalance-head">
+            <span>Ativo</span>
+            <span>Atual</span>
+            <span>Alvo</span>
+            <span>Deficit</span>
+            <span>Qtd.</span>
+            <span>Proj.</span>
+          </div>
+
+          @for (item of rebalance.items; track item.symbol) {
+            <div class="rebalance-row">
+              <span>{{ item.symbol }}</span>
+              <span>{{ item.currentValue | currency: 'BRL' }}</span>
+              <span>{{ item.targetProjectedValue | currency: 'BRL' }}</span>
+              <span [class.profit]="item.deficit > 0" [class.loss]="item.deficit < 0">
+                {{ item.deficit | currency: 'BRL' }}
+              </span>
+              <strong>{{ item.quantityToBuy }}</strong>
+              <span>{{ item.projectedPercent | number: '1.2-2' }}%</span>
+            </div>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="primary-button confirm-button"
+          [disabled]="loading()"
+          (click)="markSuggestedAsBought()"
+        >
+          Marcar sugeridas como compradas
+        </button>
+
+        @if (purchaseStatus()) {
+          <p class="success-message">{{ purchaseStatus() }}</p>
+        }
+      } @else if (result(); as plan) {
+        <div class="result-summary">
+          <div>
+            <span>Aporte</span>
+            <strong>{{ plan.contributionAmount | currency: 'BRL' }}</strong>
+          </div>
+          <div>
+            <span>Sobra</span>
+            <strong>{{ plan.totalUnallocatedCash | currency: 'BRL' }}</strong>
+          </div>
+        </div>
+
+        <div class="result-table">
+          <div class="result-row result-head">
+            <span>Ativo</span>
+            <span>Qtd.</span>
+            <span>Preco</span>
+            <span>Sobra</span>
+          </div>
+
+          @for (item of plan.items; track item.symbol) {
+            <div class="result-row">
+              <span>{{ item.symbol }}</span>
+              <strong>{{ item.quantityToBuy }}</strong>
+              <span>{{ item.price | currency: 'BRL' }}</span>
+              <span>{{ item.cashRemainder | currency: 'BRL' }}</span>
+            </div>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="primary-button confirm-button"
+          [disabled]="loading()"
+          (click)="markSuggestedAsBought()"
+        >
+          Marcar sugeridas como compradas
+        </button>
+
+        @if (purchaseStatus()) {
+          <p class="success-message">{{ purchaseStatus() }}</p>
+        }
+
+        @if (quotes()[0]?.regularMarketTime) {
+          <p class="quote-time">
+            Cotacao: {{ quotes()[0].regularMarketTime | date: 'short' }}
+          </p>
+        }
+      } @else {
+        <div class="empty-state">
+          <strong>Nenhum calculo ainda</strong>
+          <span>Monte a alocacao, informe o aporte e calcule.</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="positions-panel">
+    <div class="panel-heading">
+      <h2>Posicoes compradas</h2>
+      <strong>{{ positions().length }} ativos</strong>
+    </div>
+
+    @if (positions().length > 0) {
+      <div class="positions-table">
+        <div class="positions-row positions-head">
+          <span>Ativo</span>
+          <span>Qtd.</span>
+          <span>Preco medio</span>
+          <span>Valor alocado</span>
+          <span>Alocado %</span>
+          <span>Meta %</span>
+          <span>Valor meta</span>
+          <span>Lucro/Prejuizo</span>
+          <span></span>
+        </div>
+
+        @for (position of positions(); track position.symbol) {
+          <div class="positions-row">
+            <span>{{ position.symbol }}</span>
+            <strong>{{ position.quantity }}</strong>
+            <span>{{ position.averagePrice | currency: 'BRL' }}</span>
+            <span>{{ position.currentValue | currency: 'BRL' }}</span>
+            <span>{{ getCurrentAllocatedPercent(position) | number: '1.2-2' }}%</span>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              [ngModel]="position.targetPercent ?? 0"
+              (ngModelChange)="updatePositionTargetPercent(position.symbol, $event)"
+              (blur)="restoreTargetPercent($event, position.targetPercent ?? 0)"
+            />
+            <span>{{ getTargetAllocatedValue(position) | currency: 'BRL' }}</span>
+            <strong [class.profit]="position.profitLoss >= 0" [class.loss]="position.profitLoss < 0">
+              {{ position.profitLoss | currency: 'BRL' }}
+              <small>({{ position.profitLossPercent | number: '1.2-2' }}%)</small>
+            </strong>
+            <button
+              type="button"
+              class="icon-button danger-button"
+              title="Excluir ativo comprado"
+              [disabled]="loading()"
+              (click)="deletePosition(position.symbol)"
+            >
+              x
+            </button>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="empty-state compact">
+        <strong>Nenhuma compra registrada</strong>
+        <span>Calcule um aporte e marque as sugestoes como compradas.</span>
+      </div>
+    }
+  </section>
+</main>

@@ -5,7 +5,10 @@
 
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { loadEnvFile } from './load-env';
 import { AppModule } from './app/app.module';
+
+loadEnvFile();
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

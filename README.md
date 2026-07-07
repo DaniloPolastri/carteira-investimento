@@ -1,5 +1,38 @@
 # CarteiraInvestimento
 
+## Planejador de aporte
+
+O app monta uma carteira de acoes brasileiras, busca cotacoes pelo backend e calcula quantas acoes inteiras comprar para um aporte informado.
+
+Dados de mercado:
+
+- Provedor primario: [brapi.dev](https://brapi.dev/).
+- Variavel de ambiente opcional para producao: `BRAPI_API_TOKEN`.
+- Variavel de ambiente opcional para banco local: `SQLITE_DB_PATH`.
+- O token deve ficar apenas no backend. O frontend chama `/api/market/quotes`.
+- A disponibilidade, atraso e limites das cotacoes dependem do plano e das regras do provedor.
+
+Persistencia:
+
+- Por padrao, a carteira e gravada em `data/portfolio.sqlite`.
+- A alocacao informada e salva automaticamente quando estiver em formato valido.
+- Ao marcar sugestoes como compradas, o app grava quantidade, preco de compra, total investido e data.
+- As posicoes mostram preco medio, valor atual e lucro/prejuizo com base nas cotacoes atuais.
+
+Rebalanceamento de aporte:
+
+- O botao `Rebalancear aporte` considera as compras ja registradas no SQLite.
+- O calculo soma a carteira atual com o novo aporte e compara cada ativo com a alocacao alvo.
+- Ativos abaixo do alvo recebem prioridade de compra.
+- Ativos acima do alvo nao recebem recomendacao de venda.
+- A sobra do aporte e reaproveitada quando ainda existe uma compra inteira que mantenha a carteira mais perto do alvo.
+
+Escopo financeiro:
+
+- O planejador e informativo.
+- O app nao executa ordens em corretora.
+- O app nao recomenda ativos nem substitui analise financeira.
+
 <a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
 
 ✨ Your new, shiny [Nx workspace](https://nx.dev) is ready ✨.
@@ -13,6 +46,8 @@ To run tasks with Nx use:
 ```sh
 npx nx <target> <project-name>
 ```
+
+npx nx serve frontend 
 
 For example:
 
